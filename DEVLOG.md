@@ -68,4 +68,23 @@ Record actual test results, bugs fixed, responsive screenshots, live URL and les
 - Remove `tlsAllowInvalidCertificates=true` from Mongo URI once Atlas certificate dates are valid.
 - Complete browser UI walkthrough and collect required screenshots.
 
+### Deployment completion (2026-10-31)
+- Created backend web service on Render (`freshchoice-api`) from GitHub repository.
+- Configured backend service with:
+	- root directory: `server`
+	- build command: `npm install`
+	- start command: `npm start`
+	- environment variables from `.env` values
+- Created frontend static site on Render (`freshchoice-client`) from the same repository.
+- Configured frontend static site with:
+	- root directory: `client`
+	- build command: `npm install && npm run build`
+	- publish directory: `dist`
+	- `VITE_API_URL=https://freshchoice-api.onrender.com/api`
+- Triggered backend manual deploy to apply latest CORS update and verified CORS response for frontend origin.
+
+Live URLs:
+- Frontend: https://freshchoice-client.onrender.com
+- Backend: https://freshchoice-api.onrender.com
+
 Do not claim work or testing you have not performed. Starter implementation supplied with AI assistance; review and adapt it and follow course disclosure requirements.
