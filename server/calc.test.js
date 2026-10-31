@@ -1,0 +1,1 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {requirements} from './calc.js';test('scales and combines ingredients',()=>assert.deepEqual(requirements([{items:[{servings:4,ingredients:[{name:'Rice',grams:100}]},{servings:2,ingredients:[{name:'Rice',grams:50}]}]}]),{Rice:500}));test('empty orders',()=>assert.deepEqual(requirements([]),{}));
