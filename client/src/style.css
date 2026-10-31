@@ -162,6 +162,82 @@ form { max-width: 680px; }
 	border-left-color: #cb3b2a;
 }
 
+.toast {
+	position: fixed;
+	top: 18px;
+	right: 18px;
+	z-index: 20;
+	max-width: min(460px, calc(100vw - 36px));
+	padding: 12px 14px;
+	border-radius: 12px;
+	color: #0f2a1e;
+	background: #d7ecdf;
+	border: 1px solid #9ed1b9;
+	box-shadow: 0 14px 28px #1f2d2526;
+	animation: toastIn 280ms ease;
+}
+
+.toast.error {
+	background: #ffe4e1;
+	border-color: #e6a39b;
+	color: #6f2018;
+}
+
+@keyframes toastIn {
+	from {
+		opacity: 0;
+		transform: translateY(-12px) scale(0.98);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+.modal-backdrop {
+	position: fixed;
+	inset: 0;
+	background: #06120a88;
+	display: grid;
+	place-items: center;
+	padding: 16px;
+	z-index: 30;
+	animation: fadeIn 200ms ease;
+}
+
+.modal {
+	width: min(560px, 100%);
+	background: #fff;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	padding: 20px;
+	box-shadow: 0 26px 48px #1022194f;
+	animation: popIn 220ms ease;
+}
+
+.modal ul {
+	margin: 10px 0 14px;
+	padding-left: 18px;
+	max-height: 220px;
+	overflow: auto;
+}
+
+@keyframes fadeIn {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+@keyframes popIn {
+	from {
+		opacity: 0;
+		transform: translateY(8px) scale(0.98);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
 .table { overflow: auto; }
 
 table {

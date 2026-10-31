@@ -26,8 +26,16 @@ const blankRecipe = {
   price: 12,
   minutes: 30,
   instructions: '',
+  imageUrl: '',
   ingredients: []
 };
+
+function normalizeRecipe(recipe) {
+  return {
+    ...recipe,
+    imageUrl: typeof recipe.imageUrl === 'string' ? recipe.imageUrl : ''
+  };
+}
 
 function App() {
   const [recipes, setRecipes] = useState([]);
@@ -38,11 +46,11 @@ function App() {
   const [cart, setCart] = useState([]);
   const [orders, setOrders] = useState([]);
   const [dash, setDash] = useState(null);
-  const [notice, setNotice] = useState('');
-  const [noticeType, setNoticeType] = useState('ok');
+  const [notice, setNotice] = useState(null);
   const [detail, setDetail] = useState(null);
   const [edit, setEdit] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [checkoutSummary, setCheckoutSummary] = useState(null);
 
   const categories = useMemo(
     () => ['All', ...new Set(recipes.map((r) => r.category))],
@@ -65,8 +73,26 @@ function App() {
   );
 
   function show(message, type = 'ok') {
-    setNotice(message);
-    setNoticeType(type);
+    const id = Date.now() + Math.random();
+    setNotice({ id, message, type });
+    window.clearTimeout(show.timer);
+    show.timer = window.setTimeout(() => {
+      setNotice((n) => (n && n.id === id ? null : n));
+    }, 3500);
+  }
+  show.timer = show.timer || null;
+
+  function recipeImage(recipe) {
+    return recipe.imageUrl || CATEGORY_IMAGES[recipe.category] || CATEGORY_IMAGES.Vegan;
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not read the selected image.'));
+      reader.readAsDataURL(file);
+    });
   }
 
   async function api(path, method = 'GET', body) {
@@ -96,7 +122,8 @@ function App() {
   }
 
   async function loadRecipes() {
-    setRecipes(await api('/recipes'));
+    const list = await api('/recipes');
+    setRecipes(list.map(normalizeRecipe));
   }
 
   async function loadProtected() {
@@ -138,12 +165,18 @@ function App() {
   async function checkout() {
     if (!cart.length) return show('Your cart is empty.', 'error');
     await run(async () => {
+      const snapshot = [...cart];
       const created = await api('/orders', 'POST', {
         items: cart.map((i) => ({ id: i.id, servings: i.servings }))
       });
       setCart([]);
       setPage('Orders');
       setOrders(await api('/orders'));
+      setCheckoutSummary({
+        id: created._id,
+        total: created.total,
+        items: snapshot
+      });
       show(
         `Payment successful. Order placed for ${money(created.total)}.`,
         'ok'
@@ -214,7 +247,6 @@ function App() {
               className={page === p ? 'active' : ''}
               onClick={() => {
                 setPage(p);
-                setNotice('');
               }}
             >
               {p}
@@ -227,9 +259,9 @@ function App() {
 
       <main>
         {notice && (
-          <p role="status" className={`notice ${noticeType === 'error' ? 'error' : ''}`}>
-            {notice}
-          </p>
+          <div className={`toast ${notice.type === 'error' ? 'error' : 'ok'}`}>
+            {notice.message}
+          </div>
         )}
 
         {page === 'Menu' && (
@@ -259,12 +291,7 @@ function App() {
             <div className="grid">
               {visibleRecipes.map((r) => (
                 <article key={r._id}>
-                  <img
-                    className="food-photo"
-                    src={CATEGORY_IMAGES[r.category]}
-                    alt={r.name}
-                    loading="lazy"
-                  />
+                  <img className="food-photo" src={recipeImage(r)} alt={r.name} loading="lazy" />
                   <h2>{r.name}</h2>
                   <p>
                     {r.category} • {r.minutes} min • {money(r.price)} per serving
@@ -440,19 +467,28 @@ function App() {
               onChange={setEdit}
               onSubmit={saveRecipe}
               onCancel={() => setEdit(null)}
+              onFileSelected={async (file) => {
+                try {
+                  const imageUrl = await fileToDataUrl(file);
+                  setEdit((current) => ({ ...(current || blankRecipe), imageUrl }));
+                  show('Image uploaded for this recipe form.', 'ok');
+                } catch (e) {
+                  show(e.message, 'error');
+                }
+              }}
             />
 
             <h3>Manage recipes</h3>
             <div className="grid">
               {recipes.map((r) => (
                 <article key={r._id}>
-                  <img className="food-photo" src={CATEGORY_IMAGES[r.category]} alt={r.name} />
+                  <img className="food-photo" src={recipeImage(r)} alt={r.name} />
                   <h4>{r.name}</h4>
                   <p>
                     {r.category} • {money(r.price)}
                   </p>
                   <div className="actions">
-                    <button onClick={() => setEdit(r)}>Edit</button>
+                    <button onClick={() => setEdit(normalizeRecipe(r))}>Edit</button>
                     <button onClick={() => deleteRecipe(r._id)}>Delete</button>
                   </div>
                 </article>
@@ -461,6 +497,26 @@ function App() {
           </section>
         )}
       </main>
+
+      {checkoutSummary && (
+        <div className="modal-backdrop" onClick={() => setCheckoutSummary(null)}>
+          <section className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Payment Complete</h3>
+            <p>
+              Order ID: <strong>{checkoutSummary.id.slice(-8).toUpperCase()}</strong>
+            </p>
+            <p>Total paid: {money(checkoutSummary.total)}</p>
+            <ul>
+              {checkoutSummary.items.map((item, idx) => (
+                <li key={`${item.id}-${idx}`}>
+                  {item.name} • {item.servings} servings
+                </li>
+              ))}
+            </ul>
+            <button onClick={() => setCheckoutSummary(null)}>Close</button>
+          </section>
+        </div>
+      )}
 
       <footer>FreshChoice • Educational demo • Simulated checkout only</footer>
     </>
@@ -503,7 +559,7 @@ function AuthForm({ title, onSubmit }) {
   );
 }
 
-function RecipeForm({ value, onChange, onSubmit, onCancel }) {
+function RecipeForm({ value, onChange, onSubmit, onCancel, onFileSelected }) {
   const v = value || blankRecipe;
 
   function patch(data) {
@@ -557,6 +613,27 @@ function RecipeForm({ value, onChange, onSubmit, onCancel }) {
           min={1}
           value={v.minutes}
           onChange={(e) => patch({ minutes: Number(e.target.value) })}
+        />
+      </label>
+      <label>
+        Recipe image URL (optional)
+        <input
+          type="url"
+          placeholder="https://example.com/meal.jpg"
+          value={v.imageUrl || ''}
+          onChange={(e) => patch({ imageUrl: e.target.value })}
+        />
+      </label>
+      <label>
+        Or upload image file (optional)
+        <input
+          type="file"
+          accept="image/*"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onFileSelected(file);
+            e.target.value = '';
+          }}
         />
       </label>
       <label>
