@@ -38,4 +38,34 @@ Record actual test results, bugs fixed, responsive screenshots, live URL and les
 	- Deploy backend (Render) and frontend (Vercel)
 	- Capture screenshots and add final links
 
+## Actual work log (2026-10-31)
+### Database connectivity and runtime verification
+- Updated backend `.env` to use MongoDB Atlas URI.
+- Diagnosed startup failure from Mongoose TLS handshake error (`CERT_NOT_YET_VALID`).
+- Verified Atlas node certificate validity starts on Nov 17, 2026 while local date is Oct 31, 2026.
+- Added temporary local-development URI flag `tlsAllowInvalidCertificates=true` to unblock runtime testing.
+- Confirmed backend startup and successful `/api/recipes` response.
+
+### End-to-end API smoke tests completed
+- Customer flow verified:
+	- register (`/api/register`)
+	- login (`/api/login`)
+	- create order (`/api/orders`)
+	- view order history (`/api/orders`)
+- Admin flow verified:
+	- admin login (`/api/login`)
+	- recipe create/update/delete (`/api/recipes`)
+	- stock update (`/api/stock`)
+	- dashboard retrieval (`/api/dashboard`)
+
+### Repository and deployment status
+- Local git repository is initialized and committed on `main`.
+- Push to remote is still blocked: `Repository not found` for configured GitHub URL.
+- Render/Vercel deployment remains pending until GitHub remote is fixed and push succeeds.
+
+### Security and cleanup items before final submission
+- Replace placeholder `JWT_SECRET` and `ADMIN_PASSWORD` with strong values.
+- Remove `tlsAllowInvalidCertificates=true` from Mongo URI once Atlas certificate dates are valid.
+- Complete browser UI walkthrough and collect required screenshots.
+
 Do not claim work or testing you have not performed. Starter implementation supplied with AI assistance; review and adapt it and follow course disclosure requirements.

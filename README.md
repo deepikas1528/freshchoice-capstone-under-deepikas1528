@@ -16,7 +16,7 @@ React state and fetch → Express REST API → Mongoose/MongoDB. JWT authenticat
 ## Testing
 In server run `npm test` for ingredient calculation tests. Manually verify registration, login, invalid login, cart totals, order persistence, admin access, CRUD, stock shortage and mobile layout. Record actual results in DEVLOG.md.
 
-## Current status (2026-10-30)
+## Current status (2026-10-31)
 - Completed in this workspace:
 	- Backend dependencies installed (`server/npm install`).
 	- Frontend dependencies installed (`client/npm install`).
@@ -24,22 +24,25 @@ In server run `npm test` for ingredient calculation tests. Manually verify regis
 	- Frontend production build passed (`npm run build`).
 	- Backend syntax check passed (`node --check index.js`).
 	- `client/.env` created from `.env.example`.
+	- Backend started successfully with MongoDB Atlas and returned seeded recipes from `/api/recipes`.
+	- Customer flow smoke-tested via API: register, login, create order and view order history.
+	- Admin flow smoke-tested via API: admin login, recipe create/update/delete, stock update, dashboard retrieval.
 - Still required before final submission:
-	- Replace placeholder secrets in `server/.env` (`JWT_SECRET`, `ADMIN_PASSWORD`).
-	- Start a local MongoDB server or use MongoDB Atlas and update `MONGO_URI`.
-	- Run full manual customer/admin flow tests with backend connected.
+	- Replace placeholder secrets in `server/.env` (`JWT_SECRET`, `ADMIN_PASSWORD`) with strong custom values.
+	- Perform browser-based UI walkthrough and capture required screenshots.
 	- Take screenshots, complete DEVLOG with those screenshots/results, upload to GitHub, and deploy.
+	- Remove temporary TLS workaround (`tlsAllowInvalidCertificates=true`) after Atlas certificate validity issue is resolved.
 
 ## Submission checklist status
 1. Project proposal submitted: In progress (proposal file present).
 2. Project extracted and opened in VS Code: Completed.
-3. MongoDB configured: Not completed (requires working local/Atlas URI and connection test).
-4. Backend and frontend run locally: In progress (frontend build passes; backend startup blocked until DB is reachable).
-5. Customer portal tested: Not completed.
-6. Admin dashboard tested: Not completed.
+3. MongoDB configured: Completed for local run (Atlas URI connected with temporary TLS workaround).
+4. Backend and frontend run locally: Completed.
+5. Customer portal tested: In progress (API flow verified; UI walkthrough pending screenshots).
+6. Admin dashboard tested: In progress (API flow verified; UI walkthrough pending screenshots).
 7. Application screenshots captured: Not completed.
 8. Development log completed: In progress.
-9. Project uploaded to GitHub: Not completed.
+9. Project uploaded to GitHub: In progress (local git initialized and committed; push blocked by missing/incorrect remote repository).
 10. Live deployment completed: Not completed.
 11. GitHub and live links submitted: Not completed.
 
