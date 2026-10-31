@@ -1,3 +1,586 @@
-import React,{useState,useEffect} from 'react';import{createRoot}from'react-dom/client';import './style.css';
-const base=import.meta.env.VITE_API_URL||'http://localhost:4000/api';const money=n=>`$${Number(n).toFixed(2)}`;const blank={name:'',category:'',price:12,minutes:30,instructions:'',ingredients:[]};
-function App(){const [recipes,R]=useState([]),[session,S]=useState(null),[page,P]=useState('Menu'),[search,Q]=useState(''),[filter,F]=useState('All'),[cart,C]=useState([]),[orders,O]=useState([]),[dash,D]=useState(null),[msg,M]=useState(''),[detail,T]=useState(null),[edit,E]=useState(null);async function api(path,method='GET',body){const res=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.token}:{})},...(body?{body:JSON.stringify(body)}:{})});const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed');return data}const run=async f=>{try{M('');await f()}catch(e){M(e.message)}};const load=()=>api('/recipes').then(R);useEffect(()=>{run(load)},[]);useEffect(()=>{if(session&&['Orders','Admin'].includes(page))run(async()=>{O(await api('/orders'));if(page==='Admin')D(await api('/dashboard'))})},[page,session]);const refresh=async()=>{O(await api('/orders'));D(await api('/dashboard'))};const add=(r,servings)=>{C([...cart,{id:r._id,name:r.name,price:r.price,servings}]);M('Added to cart')};return <><header><strong>🌿 FreshChoice</strong><nav>{['Menu','Cart',...(session?['Orders',...(session.role==='admin'?['Admin']:[])]:['Login','Register'])].map(p=><button key={p} onClick={()=>{P(p);M('')}}>{p}{p==='Cart'?` (${cart.length})`:''}</button>)}{session&&<button onClick={()=>{S(null);P('Menu')}}>Logout</button>}</nav></header><main>{msg&&<p role="status" className="notice">{msg}</p>}{page==='Menu'&&<><section className="hero"><small>FRESH MEALS • SIMPLE CHOICES</small><h1>Good food, made easy.</h1><p>Choose your weekly meals and cook something delicious.</p></section><div className="toolbar"><input placeholder="Search recipes" value={search} onChange={e=>Q(e.target.value)}/><select value={filter} onChange={e=>F(e.target.value)}>{['All',...new Set(recipes.map(r=>r.category))].map(c=><option key={c}>{c}</option>)}</select></div><div className="grid">{recipes.filter(r=>r.name.toLowerCase().includes(search.toLowerCase())&&(filter==='All'||r.category===filter)).map(r=><article key={r._id}><div className="food">{({Chicken:'🍗',Vegan:'🥗',Vegetarian:'🥦',Seafood:'🐟',Pork:'🍲',Beef:'🥩'})[r.category]||'🍽️'}</div><small>{r.category} · {r.minutes} min</small><h2>{r.name}</h2><p>{money(r.price)} / serving</p><button onClick={()=>T(r)}>Details</button> <button onClick={()=>add(r,2)}>Add 2</button> <button onClick={()=>add(r,4)}>Add 4</button></article>)}</div>{detail&&<article className="detail"><button onClick={()=>T(null)}>Close</button><h2>{detail.name}</h2>{detail.ingredients.map((i,k)=><p key={k}>{i.name}: {i.grams} g per serving</p>)}<p>{detail.instructions}</p></article>}</>}{['Login','Register'].includes(page)&&<form onSubmit={e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{if(page==='Register'){await api('/register','POST',b);P('Login');M('Account created')}else{S(await api('/login','POST',b));P('Menu')}})}}><h1>{page}</h1><label>Email<input name="email" type="email" required/></label><label>Password<input name="password" type="password" minLength={8} required/></label><button>Continue</button></form>}{page==='Cart'&&<><h1>Your cart</h1>{cart.map((l,i)=><article key={i}>{l.name} · {l.servings} servings · {money(l.price*l.servings)} <button onClick={()=>C(cart.filter((_,k)=>k!==i))}>Remove</button></article>)}<h2>Total {money(cart.reduce((a,l)=>a+l.price*l.servings,0))}</h2><button disabled={!cart.length} onClick={()=>session?run(async()=>{await api('/orders','POST',{items:cart});C([]);P('Orders');M('Demo order placed')}):P('Login')}>Place demo order</button></>}{['Orders','Admin'].includes(page)&&<><h1>{page==='Admin'?'Production dashboard':'Order history'}</h1>{page==='Admin'&&dash&&<><div className="grid">{[['Ordered',dash.ordered],['Completed',dash.completed],['Pending',dash.ordered-dash.completed]].map(([k,v])=><article key={k}><small>{k} servings</small><h1>{v}</h1></article>)}</div><h2>Ingredient requirements (kg)</h2><div className="table"><table><thead><tr>{['Ingredient','Required','Available','Shortage'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{dash.ingredients.map(i=><tr key={i.name}><td>{i.name}</td>{['required','available','shortage'].map(k=><td key={k}>{(i[k]/1000).toFixed(2)}</td>)}</tr>)}</tbody></table></div><form onSubmit={e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{await api('/stock','PUT',{name:b.name,grams:Number(b.kg)*1000});await refresh()})}}><h2>Update stock</h2><input name="name" placeholder="Ingredient name (exact)" required/><input name="kg" type="number" min="0" step="any" placeholder="Available kg" required/><button>Save stock</button></form><h2>Manage recipes</h2><button onClick={()=>E(blank)}>New recipe</button>{recipes.map(r=><article key={r._id}>{r.name} <button onClick={()=>E(r)}>Edit</button> <button onClick={()=>run(async()=>{await api('/recipes/'+r._id,'DELETE');await load()})}>Delete</button></article>)}{edit&&<form key={edit._id||'new'} onSubmit={e=>{e.preventDefault();const b=Object.fromEntries(new FormData(e.currentTarget));run(async()=>{const ingredients=b.ingredients.split('\n').filter(Boolean).map(line=>{const [name,grams]=line.split(',');return{name:name.trim(),grams:Number(grams)}});await api('/recipes'+(edit._id?'/'+edit._id:''),edit._id?'PUT':'POST',{...b,price:Number(b.price),minutes:Number(b.minutes),ingredients});E(null);await load()})}}><h2>Edit recipe</h2>{['name','category','price','minutes','instructions'].map(k=><label key={k}>{k}<input name={k} defaultValue={edit[k]} required/></label>)}<label>Ingredients: name, grams (one per line)<textarea name="ingredients" defaultValue={edit.ingredients.map(i=>`${i.name},${i.grams}`).join('\n')} required/></label><button>Save recipe</button> <button type="button" onClick={()=>E(null)}>Cancel</button></form>}</>}<h2>Orders</h2>{orders.map(o=><article key={o._id}><small>{new Date(o.createdAt).toLocaleString()}</small><p>{o.items.map(i=>`${i.name} × ${i.servings}`).join(', ')}</p><strong>{money(o.total)}</strong>{page==='Admin'&&<form onSubmit={e=>{e.preventDefault();const completed=Number(new FormData(e.currentTarget).get('completed'));run(async()=>{await api('/orders/'+o._id,'PUT',{completed});await refresh()})}}><label>Completed servings<input name="completed" type="number" min="0" max={o.items.reduce((a,i)=>a+i.servings,0)} defaultValue={o.completed}/></label><button>Update progress</button></form>}</article>)}</>}</main><footer>FreshChoice · Educational demo · No real payments</footer></>};createRoot(document.getElementById('root')).render(<App/>);
+import React, { useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import './style.css';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
+const money = (n) => `$${Number(n).toFixed(2)}`;
+
+const CATEGORY_IMAGES = {
+  Chicken:
+    'https://images.unsplash.com/photo-1600891964092-4316c288032e?auto=format&fit=crop&w=1200&q=80',
+  Vegetarian:
+    'https://images.unsplash.com/photo-1546793665-c74683f339c1?auto=format&fit=crop&w=1200&q=80',
+  Vegan:
+    'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1200&q=80',
+  Seafood:
+    'https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=1200&q=80',
+  Beef:
+    'https://images.unsplash.com/photo-1558030006-450675393462?auto=format&fit=crop&w=1200&q=80',
+  Pork:
+    'https://images.unsplash.com/photo-1603360946369-dc9bb6258143?auto=format&fit=crop&w=1200&q=80'
+};
+
+const blankRecipe = {
+  name: '',
+  category: 'Vegan',
+  price: 12,
+  minutes: 30,
+  instructions: '',
+  ingredients: []
+};
+
+function App() {
+  const [recipes, setRecipes] = useState([]);
+  const [session, setSession] = useState(null);
+  const [page, setPage] = useState('Menu');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [cart, setCart] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [dash, setDash] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [noticeType, setNoticeType] = useState('ok');
+  const [detail, setDetail] = useState(null);
+  const [edit, setEdit] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const categories = useMemo(
+    () => ['All', ...new Set(recipes.map((r) => r.category))],
+    [recipes]
+  );
+
+  const visibleRecipes = useMemo(
+    () =>
+      recipes.filter(
+        (r) =>
+          r.name.toLowerCase().includes(search.toLowerCase()) &&
+          (filter === 'All' || r.category === filter)
+      ),
+    [recipes, search, filter]
+  );
+
+  const cartTotal = useMemo(
+    () => cart.reduce((sum, item) => sum + item.price * item.servings, 0),
+    [cart]
+  );
+
+  function show(message, type = 'ok') {
+    setNotice(message);
+    setNoticeType(type);
+  }
+
+  async function api(path, method = 'GET', body) {
+    const headers = {
+      'Content-Type': 'application/json',
+      ...(session ? { Authorization: `Bearer ${session.token}` } : {})
+    };
+    const res = await fetch(base + path, {
+      method,
+      headers,
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Request failed');
+    return data;
+  }
+
+  async function run(work) {
+    try {
+      setBusy(true);
+      await work();
+    } catch (e) {
+      show(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadRecipes() {
+    setRecipes(await api('/recipes'));
+  }
+
+  async function loadProtected() {
+    setOrders(await api('/orders'));
+    if (page === 'Admin') setDash(await api('/dashboard'));
+  }
+
+  useEffect(() => {
+    run(async () => {
+      await loadRecipes();
+      show('Welcome to FreshChoice. Explore the weekly menu.', 'ok');
+    });
+  }, []);
+
+  useEffect(() => {
+    if (session && (page === 'Orders' || page === 'Admin')) run(loadProtected);
+  }, [page, session]);
+
+  function addToCart(recipe, servings) {
+    setCart((prev) => [
+      ...prev,
+      { id: recipe._id, name: recipe.name, price: recipe.price, servings }
+    ]);
+    show(`Added ${servings} servings of ${recipe.name} to cart.`, 'ok');
+  }
+
+  function updateCartServings(idx, servings) {
+    setCart((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, servings } : item))
+    );
+    show('Serving size updated.', 'ok');
+  }
+
+  function removeCartItem(idx) {
+    setCart((prev) => prev.filter((_, i) => i !== idx));
+    show('Item removed from cart.', 'ok');
+  }
+
+  async function checkout() {
+    if (!cart.length) return show('Your cart is empty.', 'error');
+    await run(async () => {
+      const created = await api('/orders', 'POST', {
+        items: cart.map((i) => ({ id: i.id, servings: i.servings }))
+      });
+      setCart([]);
+      setPage('Orders');
+      setOrders(await api('/orders'));
+      show(
+        `Payment successful. Order placed for ${money(created.total)}.`,
+        'ok'
+      );
+    });
+  }
+
+  function logout() {
+    setSession(null);
+    setPage('Menu');
+    show('Logged out.', 'ok');
+  }
+
+  async function saveRecipe(e) {
+    e.preventDefault();
+    const method = edit._id ? 'PUT' : 'POST';
+    const path = edit._id ? `/recipes/${edit._id}` : '/recipes';
+    await run(async () => {
+      await api(path, method, edit);
+      setEdit(null);
+      await loadRecipes();
+      setDash(await api('/dashboard'));
+      show('Recipe saved.', 'ok');
+    });
+  }
+
+  async function deleteRecipe(id) {
+    await run(async () => {
+      await api(`/recipes/${id}`, 'DELETE');
+      await loadRecipes();
+      show('Recipe deleted.', 'ok');
+    });
+  }
+
+  async function updateCompleted(order, value) {
+    await run(async () => {
+      await api(`/orders/${order._id}`, 'PUT', { completed: Number(value) });
+      await loadProtected();
+      show('Completed servings updated.', 'ok');
+    });
+  }
+
+  async function updateStock(name, grams) {
+    await run(async () => {
+      await api('/stock', 'PUT', { name, grams: Number(grams) });
+      setDash(await api('/dashboard'));
+      show(`Stock updated for ${name}.`, 'ok');
+    });
+  }
+
+  return (
+    <>
+      <header className="topbar">
+        <div>
+          <strong>FreshChoice</strong>
+          <p>Chef-inspired meal kits, production-ready tracking.</p>
+        </div>
+        <nav>
+          {[
+            'Menu',
+            'Cart',
+            ...(session
+              ? ['Orders', ...(session.role === 'admin' ? ['Admin'] : [])]
+              : ['Login', 'Register'])
+          ].map((p) => (
+            <button
+              key={p}
+              className={page === p ? 'active' : ''}
+              onClick={() => {
+                setPage(p);
+                setNotice('');
+              }}
+            >
+              {p}
+              {p === 'Cart' ? ` (${cart.length})` : ''}
+            </button>
+          ))}
+          {session && <button onClick={logout}>Logout</button>}
+        </nav>
+      </header>
+
+      <main>
+        {notice && (
+          <p role="status" className={`notice ${noticeType === 'error' ? 'error' : ''}`}>
+            {notice}
+          </p>
+        )}
+
+        {page === 'Menu' && (
+          <>
+            <section className="hero">
+              <small>WEEKLY RECIPE EXPERIENCE</small>
+              <h1>Better visuals. Better planning. Better meals.</h1>
+              <p>
+                Explore recipes with clear imagery, choose servings instantly,
+                and move from idea to order in one smooth flow.
+              </p>
+            </section>
+
+            <div className="toolbar">
+              <input
+                placeholder="Search recipes"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+                {categories.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid">
+              {visibleRecipes.map((r) => (
+                <article key={r._id}>
+                  <img
+                    className="food-photo"
+                    src={CATEGORY_IMAGES[r.category]}
+                    alt={r.name}
+                    loading="lazy"
+                  />
+                  <h2>{r.name}</h2>
+                  <p>
+                    {r.category} • {r.minutes} min • {money(r.price)} per serving
+                  </p>
+                  <div className="actions">
+                    <button onClick={() => setDetail(r)}>Recipe details</button>
+                    <button onClick={() => addToCart(r, 2)}>Add 2 servings</button>
+                    <button onClick={() => addToCart(r, 4)}>Add 4 servings</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {detail && (
+              <section className="detail">
+                <h3>{detail.name}</h3>
+                <p>{detail.instructions}</p>
+                <ul>
+                  {detail.ingredients.map((i, idx) => (
+                    <li key={`${i.name}-${idx}`}>
+                      {i.name}: {i.grams}g per serving
+                    </li>
+                  ))}
+                </ul>
+                <button onClick={() => setDetail(null)}>Close</button>
+              </section>
+            )}
+          </>
+        )}
+
+        {page === 'Cart' && (
+          <section>
+            <h2>Shopping cart</h2>
+            {!cart.length && <p>No items yet. Add a recipe from Menu.</p>}
+            {cart.map((item, idx) => (
+              <article key={`${item.id}-${idx}`}>
+                <h3>{item.name}</h3>
+                <p>
+                  {money(item.price)} x {item.servings} ={' '}
+                  {money(item.price * item.servings)}
+                </p>
+                <div className="actions">
+                  <button onClick={() => updateCartServings(idx, 2)}>2 servings</button>
+                  <button onClick={() => updateCartServings(idx, 4)}>4 servings</button>
+                  <button onClick={() => removeCartItem(idx)}>Remove</button>
+                </div>
+              </article>
+            ))}
+            <h3>Total: {money(cartTotal)}</h3>
+            <button disabled={!session || busy} onClick={checkout}>
+              {session ? 'Simulated payment & checkout' : 'Sign in to checkout'}
+            </button>
+          </section>
+        )}
+
+        {page === 'Login' && (
+          <AuthForm
+            title="Login"
+            onSubmit={(body) =>
+              run(async () => {
+                const s = await api('/login', 'POST', body);
+                setSession(s);
+                setPage('Menu');
+                show('Signed in successfully.', 'ok');
+              })
+            }
+          />
+        )}
+
+        {page === 'Register' && (
+          <AuthForm
+            title="Register"
+            onSubmit={(body) =>
+              run(async () => {
+                await api('/register', 'POST', body);
+                setPage('Login');
+                show('Account created. Please sign in.', 'ok');
+              })
+            }
+          />
+        )}
+
+        {page === 'Orders' && session && (
+          <section>
+            <h2>Order history</h2>
+            {!orders.length && <p>No orders yet.</p>}
+            {orders.map((o) => (
+              <article key={o._id}>
+                <p>
+                  {new Date(o.createdAt).toLocaleString()} • Total {money(o.total)}
+                </p>
+                <ul>
+                  {o.items.map((it, idx) => (
+                    <li key={`${it.recipe}-${idx}`}>
+                      {it.name}: {it.servings} servings
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </section>
+        )}
+
+        {page === 'Admin' && session?.role === 'admin' && (
+          <section>
+            <h2>Production dashboard</h2>
+            {dash && (
+              <article>
+                <p>
+                  Ordered servings: {dash.ordered} • Completed servings: {dash.completed}
+                </p>
+                <div className="table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Ingredient</th>
+                        <th>Required (g)</th>
+                        <th>Available (g)</th>
+                        <th>Shortage (g)</th>
+                        <th>Update stock</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dash.ingredients.map((i) => (
+                        <tr key={i.name}>
+                          <td>{i.name}</td>
+                          <td>{i.required}</td>
+                          <td>{i.available}</td>
+                          <td>{i.shortage}</td>
+                          <td>
+                            <button
+                              onClick={() => {
+                                const value = prompt(`Stock grams for ${i.name}`, `${i.available}`);
+                                if (value !== null) updateStock(i.name, value);
+                              }}
+                            >
+                              Set
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            )}
+
+            <h3>Pending and completed servings</h3>
+            {orders.map((o) => {
+              const totalServings = o.items.reduce((a, it) => a + it.servings, 0);
+              return (
+                <article key={o._id}>
+                  <p>
+                    Order {o._id.slice(-6)} • {totalServings} total servings
+                  </p>
+                  <label>
+                    Completed
+                    <input
+                      type="number"
+                      min={0}
+                      max={totalServings}
+                      defaultValue={o.completed}
+                      onBlur={(e) => updateCompleted(o, e.target.value)}
+                    />
+                  </label>
+                </article>
+              );
+            })}
+
+            <h3>{edit?._id ? 'Edit recipe' : 'Add recipe'}</h3>
+            <RecipeForm
+              value={edit || blankRecipe}
+              onChange={setEdit}
+              onSubmit={saveRecipe}
+              onCancel={() => setEdit(null)}
+            />
+
+            <h3>Manage recipes</h3>
+            <div className="grid">
+              {recipes.map((r) => (
+                <article key={r._id}>
+                  <img className="food-photo" src={CATEGORY_IMAGES[r.category]} alt={r.name} />
+                  <h4>{r.name}</h4>
+                  <p>
+                    {r.category} • {money(r.price)}
+                  </p>
+                  <div className="actions">
+                    <button onClick={() => setEdit(r)}>Edit</button>
+                    <button onClick={() => deleteRecipe(r._id)}>Delete</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+
+      <footer>FreshChoice • Educational demo • Simulated checkout only</footer>
+    </>
+  );
+}
+
+function AuthForm({ title, onSubmit }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit({ email, password });
+      }}
+    >
+      <h2>{title}</h2>
+      <label>
+        Email
+        <input
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </label>
+      <label>
+        Password
+        <input
+          type="password"
+          required
+          minLength={8}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
+      <button>{title}</button>
+    </form>
+  );
+}
+
+function RecipeForm({ value, onChange, onSubmit, onCancel }) {
+  const v = value || blankRecipe;
+
+  function patch(data) {
+    onChange({ ...v, ...data });
+  }
+
+  function parseIngredients(text) {
+    return text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const [name, grams] = line.split(',').map((x) => x.trim());
+        return { name, grams: Number(grams) };
+      })
+      .filter((i) => i.name && Number.isFinite(i.grams) && i.grams > 0);
+  }
+
+  return (
+    <form onSubmit={onSubmit}>
+      <label>
+        Name
+        <input
+          value={v.name}
+          required
+          onChange={(e) => patch({ name: e.target.value })}
+        />
+      </label>
+      <label>
+        Category
+        <input
+          value={v.category}
+          required
+          onChange={(e) => patch({ category: e.target.value })}
+        />
+      </label>
+      <label>
+        Price
+        <input
+          type="number"
+          min={0.01}
+          step="0.01"
+          value={v.price}
+          onChange={(e) => patch({ price: Number(e.target.value) })}
+        />
+      </label>
+      <label>
+        Minutes
+        <input
+          type="number"
+          min={1}
+          value={v.minutes}
+          onChange={(e) => patch({ minutes: Number(e.target.value) })}
+        />
+      </label>
+      <label>
+        Instructions
+        <textarea
+          value={v.instructions}
+          onChange={(e) => patch({ instructions: e.target.value })}
+        />
+      </label>
+      <label>
+        Ingredients (one per line: Name,Grams)
+        <textarea
+          value={v.ingredients.map((i) => `${i.name},${i.grams}`).join('\n')}
+          onChange={(e) => patch({ ingredients: parseIngredients(e.target.value) })}
+        />
+      </label>
+      <div className="actions">
+        <button>Save recipe</button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+createRoot(document.getElementById('root')).render(<App />);
