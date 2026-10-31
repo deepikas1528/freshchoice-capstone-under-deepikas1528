@@ -150,6 +150,29 @@ label textarea {
 textarea { min-height: 100px; }
 form { max-width: 680px; }
 
+.auth-form {
+	max-width: 560px;
+}
+
+.auth-switch {
+	margin-top: 12px;
+	color: #365447;
+}
+
+.linkish {
+	background: transparent;
+	color: var(--brand);
+	padding: 0;
+	border-radius: 0;
+	text-decoration: underline;
+	font-weight: 700;
+}
+
+.linkish:hover {
+	transform: none;
+	filter: none;
+}
+
 .notice {
 	padding: 12px;
 	background: var(--brand-soft);

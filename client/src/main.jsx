@@ -49,6 +49,7 @@ function App() {
   const [notice, setNotice] = useState(null);
   const [detail, setDetail] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [postAuthPage, setPostAuthPage] = useState(null);
   const [busy, setBusy] = useState(false);
   const [checkoutSummary, setCheckoutSummary] = useState(null);
 
@@ -184,8 +185,19 @@ function App() {
     });
   }
 
+  function handleCheckoutClick() {
+    if (!session) {
+      setPostAuthPage('Cart');
+      setPage('Register');
+      show('Create an account to continue to checkout.', 'ok');
+      return;
+    }
+    checkout();
+  }
+
   function logout() {
     setSession(null);
+    setPostAuthPage(null);
     setPage('Menu');
     show('Logged out.', 'ok');
   }
@@ -240,7 +252,7 @@ function App() {
             'Cart',
             ...(session
               ? ['Orders', ...(session.role === 'admin' ? ['Admin'] : [])]
-              : ['Login', 'Register'])
+              : ['Sign In', 'Register'])
           ].map((p) => (
             <button
               key={p}
@@ -341,36 +353,45 @@ function App() {
               </article>
             ))}
             <h3>Total: {money(cartTotal)}</h3>
-            <button disabled={!session || busy} onClick={checkout}>
-              {session ? 'Simulated payment & checkout' : 'Sign in to checkout'}
+            <button disabled={busy} onClick={handleCheckoutClick}>
+              {session ? 'Simulated payment & checkout' : 'Register to checkout'}
             </button>
           </section>
         )}
 
-        {page === 'Login' && (
+        {page === 'Sign In' && (
           <AuthForm
-            title="Login"
+            mode="signin"
             onSubmit={(body) =>
               run(async () => {
                 const s = await api('/login', 'POST', body);
                 setSession(s);
-                setPage('Menu');
+                const nextPage = postAuthPage || 'Menu';
+                setPage(nextPage);
+                setPostAuthPage(null);
                 show('Signed in successfully.', 'ok');
               })
             }
+            onSwitch={() => setPage('Register')}
           />
         )}
 
         {page === 'Register' && (
           <AuthForm
-            title="Register"
+            mode="register"
             onSubmit={(body) =>
               run(async () => {
                 await api('/register', 'POST', body);
-                setPage('Login');
-                show('Account created. Please sign in.', 'ok');
+                setPage('Sign In');
+                show(
+                  postAuthPage
+                    ? 'Account created. Sign in to continue checkout.'
+                    : 'Account created. Please sign in.',
+                  'ok'
+                );
               })
             }
+            onSwitch={() => setPage('Sign In')}
           />
         )}
 
@@ -523,18 +544,72 @@ function App() {
   );
 }
 
-function AuthForm({ title, onSubmit }) {
+function AuthForm({ mode, onSubmit, onSwitch }) {
+  const isRegister = mode === 'register';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [dob, setDob] = useState('');
+  const [address, setAddress] = useState('');
+
+  const title = isRegister ? 'Register' : 'Sign In';
+  const cta = isRegister ? 'Create account' : 'Sign in';
 
   return (
     <form
+      className="auth-form"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit({ email, password });
+        if (isRegister && password !== confirmPassword) {
+          return;
+        }
+        onSubmit(
+          isRegister
+            ? { firstName, lastName, dob, address, email, password }
+            : { email, password }
+        );
       }}
     >
       <h2>{title}</h2>
+      {isRegister && (
+        <>
+          <label>
+            First name
+            <input
+              required
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+            />
+          </label>
+          <label>
+            Last name
+            <input
+              required
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+            />
+          </label>
+          <label>
+            Date of birth
+            <input
+              type="date"
+              required
+              value={dob}
+              onChange={(e) => setDob(e.target.value)}
+            />
+          </label>
+          <label>
+            Address
+            <textarea
+              required
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </label>
+        </>
+      )}
       <label>
         Email
         <input
@@ -554,7 +629,28 @@ function AuthForm({ title, onSubmit }) {
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
-      <button>{title}</button>
+      {isRegister && (
+        <label>
+          Confirm password
+          <input
+            type="password"
+            required
+            minLength={8}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+          />
+        </label>
+      )}
+      {isRegister && password !== confirmPassword && (
+        <p className="notice error">Passwords do not match.</p>
+      )}
+      <button disabled={isRegister && password !== confirmPassword}>{cta}</button>
+      <p className="auth-switch">
+        {isRegister ? 'Already have an account?' : 'New here?'}{' '}
+        <button type="button" className="linkish" onClick={onSwitch}>
+          {isRegister ? 'Sign in' : 'Create one'}
+        </button>
+      </p>
     </form>
   );
 }
