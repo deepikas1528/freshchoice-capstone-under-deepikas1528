@@ -42,12 +42,14 @@ In server run `npm test` for ingredient calculation tests. Manually verify regis
 6. Admin dashboard tested: In progress (API flow verified; UI walkthrough pending screenshots).
 7. Application screenshots captured: Not completed.
 8. Development log completed: In progress.
-9. Project uploaded to GitHub: In progress (local git initialized and committed; push blocked by missing/incorrect remote repository).
+9. Project uploaded to GitHub: Completed.
 10. Live deployment completed: Not completed.
 11. GitHub and live links submitted: Not completed.
 
 ## Deployment
 Create MongoDB Atlas database and database user. Deploy server on Render with root directory `server`, build `npm install`, start `npm start`, and environment variables from server example (use Atlas URI, strong secrets and deployed client origin). Deploy client on Vercel with root `client`, build `npm run build`, output `dist`, and `VITE_API_URL=https://YOUR-RENDER-HOST/api`. Set server CLIENT_ORIGIN to exact Vercel URL. Configure Atlas network access appropriately. Verify both URLs and flows before submission. No live deployment has been performed.
+
+Current blocker: opening `https://vercel.com` and `https://dashboard.render.com` from this machine returns TLS certificate date errors (`ERR_CERT_DATE_INVALID`), so deployment dashboard steps must be completed from a browser/session that can access those domains without TLS date failures.
 
 ## Future improvements
 Weekly menu scheduling, inventory reservations, production batches, allergens and nutrition validation, real recipe photography, automated integration tests, accessibility audit, rate limiting, password reset and secure production session handling.

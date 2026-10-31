@@ -60,8 +60,8 @@ Record actual test results, bugs fixed, responsive screenshots, live URL and les
 
 ### Repository and deployment status
 - Local git repository is initialized and committed on `main`.
-- Push to remote is still blocked: `Repository not found` for configured GitHub URL.
-- Render/Vercel deployment remains pending until GitHub remote is fixed and push succeeds.
+- Push to remote succeeded after correcting the exact repository name in the remote URL.
+- Render/Vercel dashboard access from this machine is currently blocked by TLS date errors (`ERR_CERT_DATE_INVALID`) on provider websites.
 
 ### Security and cleanup items before final submission
 - Replace placeholder `JWT_SECRET` and `ADMIN_PASSWORD` with strong values.
